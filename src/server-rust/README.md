@@ -12,7 +12,7 @@ module for module:
 | `ratelimit.rs` | `src/ratelimit.ts` |
 | `server.rs` | `src/app.ts` + `src/index.ts` (startup, shutdown) |
 | `static_files.rs` | the client serving in `src/app.ts` |
-| `bin/healthcheck.rs` | the `HEALTHCHECK` in `Dockerfile` |
+| `bin/healthcheck.rs` | none: the image's `HEALTHCHECK` (`Dockerfile`) runs it |
 
 Build, lint and test with the pinned toolchain (`rust-toolchain.toml`):
 

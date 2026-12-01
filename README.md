@@ -138,8 +138,7 @@ db/
   schema.test.ts   checks a migrated database against BACKEND_DESIGN.md §3
   testing.ts       helpers for tests that need a database
 docs/              design documents (see above)
-Dockerfile         the Bun server's image, published as turnip-farm-bun (the maintainer scripts run from it)
-Dockerfile.rust    the production image, the Rust server (see Deployment)
+Dockerfile         the production image, the Rust server (see Deployment)
 .github/workflows/ CI: install, migrate, re-run newest migration, typecheck, test, build,
                    and build the images; CD: publish the images and deploy the Rust one once CI
                    passes on main
@@ -284,10 +283,9 @@ exits with status 1 and lists every problem at once.
 ## Deployment
 
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) is the production runbook. The
-farm also ships as a Docker image, `turnip-farm`, built from
-`Dockerfile.rust`: the Rust server (`src/server-rust`) and the client in
-the `build/` layout. The Bun server's image, built from the `Dockerfile`,
-is published beside it as `turnip-farm-bun`, for the maintainer scripts.
+farm also ships as a Docker image, `turnip-farm`, built from the
+`Dockerfile`: the Rust server (`src/server-rust`) and the client in the
+`build/` layout.
 
 - On start it applies pending migrations with dbmate, waiting for a
   database that is still starting, then runs the server. Migrations are
@@ -297,16 +295,15 @@ is published beside it as `turnip-farm-bun`, for the maintainer scripts.
   the image holds no `.env`. The healthcheck (`GET /healthz`) follows
   `PORT`.
 - It runs as the unprivileged `turnip` user. It holds no `bun` and no
-  scripts, so the maintainer scripts run from the Bun image instead:
-  `docker run --rm --env-file <env file> --network host <user>/turnip-farm-bun:latest bun run moderation:block <account_id>`
+  scripts, so the maintainer scripts run with Bun from a checkout:
+  `bun --env-file=<env file> run moderation:block <account_id>`
   ([`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §5).
 
 The CD workflow runs once CI passes on a push to `main`. It builds
 `main`'s tip, and only once CI has passed for that commit, so CI runs that
 finish out of order never deploy an older commit. It pushes
-`turnip-farm:latest` and `turnip-farm:sha-<short sha>` to Docker Hub, and
-the Bun image as `turnip-farm-bun:latest` and
-`turnip-farm-bun:sha-<short sha>`, then calls the host's deploy hook.
+`turnip-farm:latest` and `turnip-farm:sha-<short sha>` to Docker Hub,
+then calls the host's deploy hook.
 Runs queue rather than cancel each other. A
 hook that is busy with another deploy or briefly unreachable is called
 again a minute later, up to 10 tries. It needs four repository secrets:

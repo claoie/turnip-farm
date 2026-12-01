@@ -10,7 +10,7 @@ publish = false
 name = "turnip-farm-server"
 path = "src/server-rust/src/main.rs"
 
-# The Docker image's health check (Dockerfile.rust).
+# The Docker image's health check (Dockerfile).
 [[bin]]
 name = "turnip-farm-healthcheck"
 path = "src/server-rust/src/bin/healthcheck.rs"

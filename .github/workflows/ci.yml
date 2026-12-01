@@ -156,20 +156,17 @@ jobs:
       - name: Conformance suite
         run: bun conformance/run.ts --tz "$TZ"
 
-  # Builds the production images without pushing them, so a broken
+  # Builds the production image without pushing it, so a broken
   # Dockerfile fails the PR instead of CD after merge. CD runs only once
-  # CI passes. CD publishes both images: `Dockerfile.rust` as
-  # turnip-farm, which production runs, and `Dockerfile` as
-  # turnip-farm-bun, which the maintainer scripts run from. This job also
-  # boots the Rust image as a container and smoke-tests it (below),
-  # because the conformance suite runs the debug
+  # CI passes, and publishes it as turnip-farm. This job also boots the
+  # image as a container and smoke-tests it (below), because the
+  # conformance suite runs the debug
   # binary directly and never exercises the image's start command, its
   # healthcheck binary, its non-root user, or its CA roots.
   image:
     runs-on: ubuntu-latest
-    # The Rust image builds a release binary from a cold cache (the
-    # native dependencies compile here); that does not fit in the Bun
-    # image's 10 minutes. Clippy and the unit tests run in the
+    # The image builds a release binary from a cold cache (the native
+    # dependencies compile here). Clippy and the unit tests run in the
     # `conformance` job, not in this build.
     timeout-minutes: 30
     services:
@@ -191,11 +188,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build Bun image
-        run: docker build --tag turnip-farm-bun:ci .
-
-      - name: Build Rust image
-        run: docker build --file Dockerfile.rust --tag turnip-farm:ci .
+      - name: Build image
+        run: docker build --tag turnip-farm:ci .
 
       # The service Postgres is reachable on the runner at localhost:5432
       # (mapped port), and the container runs with --network host so it
@@ -221,7 +215,7 @@ jobs:
       # with `::add-mask::` are redacted, and a generated value is
       # neither. Shell variables set and used inside the step are never
       # printed, so the key never appears in the log.
-      - name: Start Rust image
+      - name: Start the image
         run: |
           pem=$(openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null | openssl pkcs8 -topk8 -nocrypt)
           pem_one_line=${pem//$'\n'/'\n'}
@@ -246,7 +240,7 @@ jobs:
       # The HEALTHCHECK has --start-period=30s, and the first check runs
       # after it, so allow 120s: dbmate migrations plus the server start,
       # then the healthcheck's own first pass.
-      - name: Wait for the Rust image to turn healthy
+      - name: Wait for the image to turn healthy
         run: |
           for attempt in $(seq 1 60); do
             status=$(docker inspect --format '{{.State.Health.Status}}' turnip-farm-smoke)
@@ -263,7 +257,7 @@ jobs:
       # /healthz proves the server answers; /api/taxonomy/current is
       # public and database-backed, so it proves the server reached
       # Postgres through the container's dbmate + server path.
-      - name: Smoke-test the Rust image
+      - name: Smoke-test the image
         run: |
           curl --fail --show-error http://localhost:3000/healthz | grep '"status":"ok"'
           curl --fail --show-error http://localhost:3000/api/taxonomy/current
@@ -274,7 +268,7 @@ jobs:
       # or is SIGKILLed after the 10 s grace period (exit 137). Assert
       # the container's own exit code is 0, which proves the server shut
       # down cleanly on SIGTERM (the tokio::signal handler).
-      - name: Stop Rust image
+      - name: Stop the image
         if: always()
         run: |
           if [ -n "$(docker ps --all --quiet --filter name=turnip-farm-smoke)" ]; then

@@ -9,11 +9,10 @@ The API is stateless in the deployment sense (`docs/BACKEND_DESIGN.md`
 $15–30/month, including a later cutover to managed Postgres by swapping
 `DATABASE_URL`.
 
-Production runs the Rust server's image (`Dockerfile.rust`): the Rust
-server (`src/server-rust`) plus the client in the same `build/` layout
-as the Bun image. CD publishes it as `turnip-farm`, and the Bun server's
-image (`Dockerfile`) as `turnip-farm-bun`, which the maintainer scripts
-run from (§5).
+Production runs the farm's Docker image (`Dockerfile`), which CD
+publishes as `turnip-farm`: the Rust server (`src/server-rust`) plus the
+client in the `build/` layout. The maintainer scripts run with Bun from
+a checkout (§5).
 
 ## 0. Before the first deployment — blockers
 
@@ -145,31 +144,29 @@ written additive, so most rollbacks don't touch the database.
 
 ### Maintainer scripts
 
-The production image does not ship `bun`, `src/` or `scripts/`: it
-holds only dbmate, the client, the migrations and the Rust binaries
-(`Dockerfile.rust`). So `docker exec <container> bun run ...` does not
-work on it. CD also publishes the Bun server's image, as
-`turnip-farm-bun`, so run each script as a one-off `docker run` of that,
-with the runbook's env file and host networking:
+The scripts run with Bun from a checkout of this repository, never
+from the Docker image: the image holds only dbmate, the client, the
+migrations and the Rust binaries (`Dockerfile`), so
+`docker exec <container> bun run ...` does not work on it. From the
+droplet's checkout, as the service user, with the runbook's env file:
 
 ```sh
-docker run --rm --env-file /etc/turnip-farm/env --network host <docker-hub-user>/turnip-farm-bun:latest bun run moderation:block <account_id>
+cd /opt/turnip-farm && bun --env-file=/etc/turnip-farm/env run moderation:block <account_id>
 ```
 
 `/etc/turnip-farm/env` is the runbook's env file (§2), whose
-`DATABASE_URL` points at `localhost:5432` — Postgres on the droplet
-itself (§3). `--network host` gives the one-off container the host's
-network, so that `localhost:5432` reaches the droplet's Postgres; on
-any other network the container's own loopback would refuse the
-connection. `--rm` removes it when the script exits. A `:sha-<7>` tag
-pins the exact build instead of `latest` when that matters.
+`DATABASE_URL` points at `localhost:5432`, Postgres on the droplet
+itself (§3). Any other checkout works the same way after
+`bun install --frozen-lockfile`, given an env file whose `DATABASE_URL`
+(and `R2_*`, for the scripts that touch R2) reach production. Check out
+the deployed commit, so the scripts match the schema they run against.
 
 This covers all eight scripts: `moderation:block`,
 `moderation:source-account`, `labels:candidates`, `labels:promote`,
 `labels:synonyms`, `labels:merge`, `sources:holdout` and
 `segments:purge-blobs`. Holdout and synonym merge also have admin-page
-equivalents, so they can be done without the container; blocking an
-account does not, so the `docker run` path is required for those. (The
+equivalents, so they can be done without a checkout; blocking an
+account does not, so the checkout is required for those. (The
 alternative — a Rust CLI for the scripts — was not built; the Rust
 moderation code exists but is not wired to any binary.)
 
@@ -206,11 +203,8 @@ log line ever does, that's a code bug, not a log-config problem.
   (`20261115120000_delete_training_segments`, `BACKEND_DESIGN.md`
   §1.2.24): the migration deletes the segment rows but can't reach R2,
   so delete their blobs under `segments/` with
-  `bun run segments:purge-blobs`, as the service user from
-  `/opt/turnip-farm`, or with Docker as a one-off run of the Bun image,
-  `turnip-farm-bun`, as §5 shows for the other scripts
-  (`docker run --rm --env-file /etc/turnip-farm/env --network host
-  <docker-hub-user>/turnip-farm-bun:latest bun run segments:purge-blobs`). It
+  `bun --env-file=/etc/turnip-farm/env run segments:purge-blobs`, as
+  the service user from `/opt/turnip-farm` (§5). It
   needs only the `R2_*` variables, prints how many blobs it deleted, and
   is safe to re-run: it lists the prefix, so a run cut short by an R2
   error resumes where it stopped. Run it after the restart, so the old

@@ -24,8 +24,8 @@ user or after 24 months idle, and consent is recorded on the farm.
 Rev 7 (2026-11, the Rust rewrite) ports the farm backend to Rust,
 conformance-first: the suite in `conformance/` pins the Bun server's
 HTTP behaviour, then the Rust server must answer identically. The Bun
-server stays as the reference implementation and the fallback image
-(`Dockerfile`); the Rust image is `Dockerfile.rust`.*
+server stays as the reference implementation, run by the conformance
+suite; the one Docker image (`Dockerfile`) is the Rust server's.*
 
 This document is the master plan for `turnip-farm` (backend + dataset) and
 `turnip-ml` (training), and the contract they hold with `turnip-ios`.
