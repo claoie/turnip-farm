@@ -142,6 +142,14 @@ Rollback: keep the previous `build/` as `build.prev` before step 2
 `bun run db:rollback` only if the deploy migrated — migrations are
 written additive, so most rollbacks don't touch the database.
 
+With Docker, roll back by pinning the deployment to an earlier
+`turnip-farm:sha-<7>`: CD pushes one for every build, and the start
+command's migrations are additive, so an older server runs on the newer
+schema. The last build of the Bun server is `turnip-farm:sha-5e87f2b`,
+from before the image became the Rust server's. Nothing the Rust server
+writes is unreadable to it (#100), so it is the fallback if the Rust
+server itself has to go.
+
 ### Maintainer scripts
 
 The scripts run with Bun from a checkout of this repository, never
@@ -156,7 +164,10 @@ cd /opt/turnip-farm && bun --env-file=/etc/turnip-farm/env run moderation:block 
 
 `/etc/turnip-farm/env` is the runbook's env file (§2), whose
 `DATABASE_URL` points at `localhost:5432`, Postgres on the droplet
-itself (§3). Any other checkout works the same way after
+itself (§3). Bun expands `$NAME` inside the file's values, quoted or
+not, where systemd does not: a value with a literal `$` (a password,
+say) reaches the script cut short. Give the scripts a copy of the file
+with each such `$` written `\$`. Any other checkout works the same way after
 `bun install --frozen-lockfile`, given an env file whose `DATABASE_URL`
 (and `R2_*`, for the scripts that touch R2) reach production. Check out
 the deployed commit, so the scripts match the schema they run against.

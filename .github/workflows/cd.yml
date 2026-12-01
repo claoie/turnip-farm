@@ -1,6 +1,6 @@
 name: CD
 
-# Publishes the images to Docker Hub and triggers the host's deploy hook. Runs
+# Publishes the image to Docker Hub and triggers the host's deploy hook. Runs
 # after CI passes on a push to main, not on the push itself: the image build
 # skips the database tests, which only CI runs, and only green main commits
 # are deployed (docs/DEPLOYMENT.md §5).
@@ -28,8 +28,7 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     # The Rust release build from a cold cache is slow (CI's `image` job
-    # gives it 30 minutes for the same reason), and this job builds both
-    # images, so 15 minutes does not fit.
+    # gives it 30 minutes for the same reason), so 15 minutes does not fit.
     timeout-minutes: 45
     outputs:
       sha: ${{ steps.tip.outputs.sha }}

@@ -1,5 +1,4 @@
-//! The Rust image's Docker health check: what the Bun image checks with
-//! `bun -e`, which has Bun to run it. The API answers, which takes the
+//! The image's Docker health check. The API answers, which takes the
 //! server and its database, and the client is served, which takes the build
 //! output.
 

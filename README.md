@@ -140,7 +140,7 @@ db/
 docs/              design documents (see above)
 Dockerfile         the production image, the Rust server (see Deployment)
 .github/workflows/ CI: install, migrate, re-run newest migration, typecheck, test, build,
-                   and build the images; CD: publish the images and deploy the Rust one once CI
+                   and build the image; CD: publish the image and deploy it once CI
                    passes on main
 ```
 
