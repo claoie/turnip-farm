@@ -9,12 +9,11 @@ The API is stateless in the deployment sense (`docs/BACKEND_DESIGN.md`
 $15–30/month, including a later cutover to managed Postgres by swapping
 `DATABASE_URL`.
 
-There is also a Rust-server image (`Dockerfile.rust`): it builds the
-Rust server (`src/server-rust`) plus the client into the same `build/`
-layout as the Bun image. CD publishes both images — the Bun image as
-`turnip-farm` and the Rust image as `turnip-farm-rust` — and production
-runs the Bun image until a Rust cutover is decided, then switches to
-the Rust image.
+Production runs the Rust server's image (`Dockerfile.rust`): the Rust
+server (`src/server-rust`) plus the client in the same `build/` layout
+as the Bun image. CD publishes it as `turnip-farm`, and the Bun server's
+image (`Dockerfile`) as `turnip-farm-bun`, which the maintainer scripts
+run from (§5).
 
 ## 0. Before the first deployment — blockers
 
@@ -144,18 +143,17 @@ Rollback: keep the previous `build/` as `build.prev` before step 2
 `bun run db:rollback` only if the deploy migrated — migrations are
 written additive, so most rollbacks don't touch the database.
 
-### Maintainer scripts after cutover
+### Maintainer scripts
 
-The Rust image does not ship `bun`, `src/` or `scripts/` — it holds
-only dbmate, the client, the migrations and the Rust binaries
-(`Dockerfile.rust`) — so `docker exec <container> bun run ...` stops
-working once production runs it. The Bun image keeps being published
-(CD pushes `turnip-farm` beside `turnip-farm-rust`), so run each script
-as a one-off `docker run` of it, with the runbook's env file and host
-networking:
+The production image does not ship `bun`, `src/` or `scripts/`: it
+holds only dbmate, the client, the migrations and the Rust binaries
+(`Dockerfile.rust`). So `docker exec <container> bun run ...` does not
+work on it. CD also publishes the Bun server's image, as
+`turnip-farm-bun`, so run each script as a one-off `docker run` of that,
+with the runbook's env file and host networking:
 
 ```sh
-docker run --rm --env-file /etc/turnip-farm/env --network host <docker-hub-user>/turnip-farm:latest bun run moderation:block <account_id>
+docker run --rm --env-file /etc/turnip-farm/env --network host <docker-hub-user>/turnip-farm-bun:latest bun run moderation:block <account_id>
 ```
 
 `/etc/turnip-farm/env` is the runbook's env file (§2), whose

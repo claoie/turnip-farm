@@ -158,11 +158,11 @@ jobs:
 
   # Builds the production images without pushing them, so a broken
   # Dockerfile fails the PR instead of CD after merge. CD runs only once
-  # CI passes. CD publishes both images: `Dockerfile` as turnip-farm,
-  # which it also deploys, and `Dockerfile.rust` as turnip-farm-rust,
-  # which production runs after cutover. The Rust image is built here so
-  # it cannot rot, and this job also boots it as a container and
-  # smoke-tests it (below), because the conformance suite runs the debug
+  # CI passes. CD publishes both images: `Dockerfile.rust` as
+  # turnip-farm, which production runs, and `Dockerfile` as
+  # turnip-farm-bun, which the maintainer scripts run from. This job also
+  # boots the Rust image as a container and smoke-tests it (below),
+  # because the conformance suite runs the debug
   # binary directly and never exercises the image's start command, its
   # healthcheck binary, its non-root user, or its CA roots.
   image:
@@ -191,11 +191,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build image
-        run: docker build --tag turnip-farm:ci .
+      - name: Build Bun image
+        run: docker build --tag turnip-farm-bun:ci .
 
       - name: Build Rust image
-        run: docker build --file Dockerfile.rust --tag turnip-farm-rust:ci .
+        run: docker build --file Dockerfile.rust --tag turnip-farm:ci .
 
       # The service Postgres is reachable on the runner at localhost:5432
       # (mapped port), and the container runs with --network host so it
@@ -240,8 +240,8 @@ jobs:
           TURNIP_PIPELINE_KEY=dummy-pipeline-key
           INGEST_POLL_INTERVAL_MS=0
           EOF
-          docker run --detach --name turnip-farm-rust-smoke --network host \
-            --env-file /tmp/smoke.env turnip-farm-rust:ci
+          docker run --detach --name turnip-farm-smoke --network host \
+            --env-file /tmp/smoke.env turnip-farm:ci
 
       # The HEALTHCHECK has --start-period=30s, and the first check runs
       # after it, so allow 120s: dbmate migrations plus the server start,
@@ -249,15 +249,15 @@ jobs:
       - name: Wait for the Rust image to turn healthy
         run: |
           for attempt in $(seq 1 60); do
-            status=$(docker inspect --format '{{.State.Health.Status}}' turnip-farm-rust-smoke)
+            status=$(docker inspect --format '{{.State.Health.Status}}' turnip-farm-smoke)
             case "$status" in
               healthy) echo "healthy after $attempt checks"; exit 0 ;;
-              unhealthy) echo "container turned unhealthy"; docker logs turnip-farm-rust-smoke; exit 1 ;;
+              unhealthy) echo "container turned unhealthy"; docker logs turnip-farm-smoke; exit 1 ;;
             esac
             sleep 2
           done
           echo "container never turned healthy (last status: $status)"
-          docker logs turnip-farm-rust-smoke
+          docker logs turnip-farm-smoke
           exit 1
 
       # /healthz proves the server answers; /api/taxonomy/current is
@@ -277,8 +277,8 @@ jobs:
       - name: Stop Rust image
         if: always()
         run: |
-          if [ -n "$(docker ps --all --quiet --filter name=turnip-farm-rust-smoke)" ]; then
-            docker stop turnip-farm-rust-smoke
-            test -z "$(docker ps --quiet --filter name=turnip-farm-rust-smoke)"
-            test "$(docker inspect --format '{{.State.ExitCode}}' turnip-farm-rust-smoke)" = 0
+          if [ -n "$(docker ps --all --quiet --filter name=turnip-farm-smoke)" ]; then
+            docker stop turnip-farm-smoke
+            test -z "$(docker ps --quiet --filter name=turnip-farm-smoke)"
+            test "$(docker inspect --format '{{.State.ExitCode}}' turnip-farm-smoke)" = 0
           fi

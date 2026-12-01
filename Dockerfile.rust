@@ -1,9 +1,9 @@
-# Builds the Rust server's image: the Rust server (src/server-rust) and
-# the client, served from the same build/ layout as the Bun image.
+# Builds the farm's production image: the Rust server (src/server-rust)
+# and the client, served from the same build/ layout as the Bun image.
 # `Dockerfile` builds the Bun server's image instead. CI builds this
 # file (see the `image` job in .github/workflows/ci.yml) and CD publishes
-# it as turnip-farm-rust (see .github/workflows/cd.yml), beside the Bun
-# image; it is what production runs after cutover (docs/DEPLOYMENT.md).
+# it as turnip-farm (see .github/workflows/cd.yml), the image production
+# runs (docs/DEPLOYMENT.md).
 FROM oven/bun:1.4.4 AS client-builder
 
 WORKDIR /app
