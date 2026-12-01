@@ -207,8 +207,10 @@ log line ever does, that's a code bug, not a log-config problem.
   §1.2.24): the migration deletes the segment rows but can't reach R2,
   so delete their blobs under `segments/` with
   `bun run segments:purge-blobs`, as the service user from
-  `/opt/turnip-farm` (or `docker exec <container> bun run
-  segments:purge-blobs` in the Docker image, which ships `scripts/`). It
+  `/opt/turnip-farm`, or with Docker as a one-off run of the Bun image,
+  `turnip-farm-bun`, as §5 shows for the other scripts
+  (`docker run --rm --env-file /etc/turnip-farm/env --network host
+  <docker-hub-user>/turnip-farm-bun:latest bun run segments:purge-blobs`). It
   needs only the `R2_*` variables, prints how many blobs it deleted, and
   is safe to re-run: it lists the prefix, so a run cut short by an R2
   error resumes where it stopped. Run it after the restart, so the old
